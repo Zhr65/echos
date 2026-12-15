@@ -1665,19 +1665,13 @@ struct NowPlayingTrackMoreMenu: View {
         .accessibilityLabel("更多操作")
         .accessibilityIdentifier(accessibilityID)
         #else
-        Menu {
-            menuContents
-        } label: {
-            moreButtonLabel
-        }
-        .menuOrder(.fixed)
-        .tint(.white)
-        .preferredColorScheme(.dark)
-        .buttonStyle(.pressable)
-        .frame(width: 44, height: 44)
-        .contentShape(Rectangle())
-        .accessibilityLabel("更多操作")
-        .accessibilityIdentifier(accessibilityID)
+        NowPlayingMoreMenu(track: track, tint: tint, accessibilityID: accessibilityID,
+                           showsLyricsAdjustment: showsLyricsAdjustment,
+                           showsPlaybackControls: showsPlaybackControls,
+                           showsPlaybackPanels: showsPlaybackPanels,
+                           usesPortraitStyle: usesPortraitStyle,
+                           onAddToPlaylist: onAddToPlaylist,
+                           onOpenDestination: onOpenDestination)
         #endif
     }
 
@@ -2093,7 +2087,7 @@ struct NowPlayingScrubber: View {
 
 
 /// Moves the current song to another platform; no account is needed to find it there.
-private struct PlaybackPlatformMenu: View {
+struct PlaybackPlatformMenu: View {
     let track: Track
     @EnvironmentObject private var player: PlayerService
     @ObservedObject private var mode = AggregateMode.shared
@@ -2126,7 +2120,7 @@ private struct PlaybackPlatformMenu: View {
 }
 
 /// Shared by the iPad/iPhone detail controls and the desktop detail menu.
-private struct LyricsSourceMenu: View {
+struct LyricsSourceMenu: View {
     @EnvironmentObject private var player: PlayerService
 
     private var selectedSourceTitle: String {
