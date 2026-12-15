@@ -75,6 +75,9 @@ struct LibraryView: View {
                 accountHeader
                     .padding(.horizontal, phoneLayout.contentInset)
                     .padding(.top, Theme.Spacing.component)
+                // 听歌报告入口：放在歌单网格上方
+                ListeningReportEntryCard()
+                    .padding(.horizontal, phoneLayout.contentInset)
                 if !aggregate.providers.isEmpty { AggregateLibrarySections() }
                 PlayerClearanceSpacer()
             }

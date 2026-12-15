@@ -17,17 +17,21 @@ const TIMEOUT = 30000
 
 /**
  * 带鉴权与超时的 GET。lx.request 的回调形式为 (err, response, body)。
+ *
+ * JavaScriptCore 没有 URL / URLSearchParams 全局对象，所以查询串手工拼。
  */
 function get(path, query) {
   return new Promise((resolve, reject) => {
-    const url = new URL(SERVER + path)
+    let address = SERVER + path
+    const pairs = []
     for (const key in query) {
       if (query[key] !== undefined && query[key] !== null) {
-        url.searchParams.append(key, String(query[key]))
+        pairs.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(query[key])))
       }
     }
+    if (pairs.length) address += '?' + pairs.join('&')
     lx.request(
-      url.toString(),
+      address,
       {
         method: 'GET',
         timeout: TIMEOUT,

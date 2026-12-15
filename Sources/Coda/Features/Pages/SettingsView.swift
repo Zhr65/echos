@@ -54,44 +54,40 @@ struct SettingsView: View {
                 CustomSourcesSection(presentation: customSourcesPresentation)
 
                 #if os(iOS)
-                Section("杂项") {
-                    Picker("主题", selection: $settings.appearance) {
+                Section {
+                    Picker(selection: $settings.appearance) {
                         ForEach(AppAppearance.allCases) { appearance in
                             Text(appearance.displayName).tag(appearance)
                         }
+                    } label: {
+                        SettingsRowLabel(icon: "circle.lefthalf.filled", title: "外观",
+                                         tint: Color(red: 0.42, green: 0.55, blue: 0.95))
                     }
                     Toggle(isOn: $settings.keepNowPlayingAwake) {
-                        VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
-                            Text("播放页常亮")
-                            Text("停留在播放页时屏幕不会自动锁定")
-                                .font(Theme.Typography.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                        SettingsRowLabel(icon: "sun.max.fill", title: "播放页常亮",
+                                         tint: Color(red: 0.96, green: 0.62, blue: 0.20),
+                                         detail: "停留在播放页时屏幕不会自动锁定")
                     }
                     .accessibilityLabel("播放页常亮")
                     .accessibilityHint("停留在播放页时屏幕不会自动锁定")
                     Toggle(isOn: $settings.mixWithOtherApps) {
-                        VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
-                            Text("允许与其他应用同时播放")
-                            Text("锁屏、控制中心与车载将不显示播放的歌曲")
-                                .font(Theme.Typography.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                        SettingsRowLabel(icon: "waveform", title: "与其他应用同时播放",
+                                         tint: Color(red: 0.38, green: 0.72, blue: 0.56),
+                                         detail: "锁屏、控制中心与车载将不显示播放的歌曲")
                     }
                     .accessibilityLabel("允许与其他应用同时播放")
                     .accessibilityHint("锁屏、控制中心与车载将不显示播放的歌曲")
                     if UIDevice.current.userInterfaceIdiom == .phone {
                         Toggle(isOn: $settings.shakeToRotate) {
-                            VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
-                                Text("摇一摇切换横竖屏")
-                                Text("开启系统竖排方向锁定时也可切换")
-                                    .font(Theme.Typography.caption)
-                                    .foregroundStyle(.secondary)
-                            }
+                            SettingsRowLabel(icon: "iphone.gen2.radiowaves.left.and.right", title: "摇一摇切换横竖屏",
+                                             tint: Color(red: 0.62, green: 0.50, blue: 0.95),
+                                             detail: "开启系统竖排方向锁定时也可切换")
                         }
                         .accessibilityLabel("摇一摇切换横竖屏")
                         .accessibilityHint("开启系统竖排方向锁定时也可切换")
                     }
+                } header: {
+                    SettingsSectionLabel("个性化")
                 }
                 #endif
 

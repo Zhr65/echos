@@ -55,7 +55,11 @@ struct AboutSections<LicensesRoute: Hashable>: View {
             }
             .buttonStyle(.plain)
         } header: {
+            #if os(iOS)
+            SettingsSectionLabel("关于")
+            #else
             Text("关于")
+            #endif
         } footer: {
             VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
                 Text("Echos 以 GNU AGPL v3.0 开源，基于 Coda（jishibendd/Coda）修改，并使用和参考了多个开源项目。")

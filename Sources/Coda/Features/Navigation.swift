@@ -119,6 +119,7 @@ enum Destination: Hashable {
     case recommendedArtists
     case recents
     case playRanking
+    case listeningReport
     case collections
     case librarySection(LibrarySection)
     case cloud
@@ -245,6 +246,8 @@ struct DestinationsModifier: ViewModifier {
             RecentsView()
         case .playRanking:
             AccountDetailsView(rankingOnly: true)
+        case .listeningReport:
+            ListeningReportView()
         case .collections:
             CollectionsView()
         case .librarySection(let section):

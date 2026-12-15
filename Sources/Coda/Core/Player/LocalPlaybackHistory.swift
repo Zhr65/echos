@@ -124,6 +124,7 @@ final class LocalHistoryRecorder {
     private let clock: () -> TimeInterval
     private var track: Track?
     private var listening = PlaybackListeningAccumulator()
+    private var reportedSeconds: TimeInterval = 0
     private var recorded = false
 
     init(history: LocalPlaybackHistory? = nil, clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
@@ -135,17 +136,28 @@ final class LocalHistoryRecorder {
         guard self.track?.id != track.id else { return }
         self.track = track
         listening = PlaybackListeningAccumulator()
+        reportedSeconds = 0
         recorded = false
     }
 
     func sample(position: TimeInterval, advancing: Bool) {
-        guard let track, !recorded else { return }
+        guard let track else { return }
         listening.sample(position: position, advancing: advancing, uptime: clock())
-        guard listening.seconds >= 0.25 else { return }
+        let delta = listening.seconds - reportedSeconds
+        if delta >= 0.5 {
+            reportedSeconds = listening.seconds
+            ListeningStatsStore.shared.addListening(track, seconds: delta)
+        }
+        guard !recorded, listening.seconds >= 0.25 else { return }
         recorded = true
         history.record(track)
+        ListeningStatsStore.shared.addPlay(track)
     }
 
     func discontinuity() { listening.discontinuity() }
-    func finish() { track = nil }
+    func finish() {
+        track = nil
+        reportedSeconds = 0
+        ListeningStatsStore.shared.flush()
+    }
 }

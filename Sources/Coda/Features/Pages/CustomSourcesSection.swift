@@ -214,7 +214,11 @@ struct CustomSourcesSection: View {
             if presentation.isImporting { ProgressView("正在导入音源…") }
         } header: {
             HStack {
+                #if os(iOS)
+                SettingsSectionLabel("自定义音源")
+                #else
                 Text("自定义音源")
+                #endif
                 #if os(iOS)
                 Spacer()
                 if store.sources.count > 1 || isReordering {
@@ -225,7 +229,7 @@ struct CustomSourcesSection: View {
                 #endif
             }
         } footer: {
-            Text("Coda 不提供、也不推荐任何音源，导入的脚本及其访问的服务由你自行选择并承担责任，请遵守所在地法律法规。下载功能只使用这里启用的音源，下载内容仅供个人学习和欣赏，请勿传播。")
+            Text("Echos 内置一个聚合音源，也可以自行导入 LX Music 格式的音源脚本。启用的音源会在官方平台无法播放时按顺序接管；下载功能只使用这里启用的音源。")
         }
         .disabled(presentation.isImporting)
         .onPreferenceChange(SourceRowFrames.self) { rowFrames = $0 }
