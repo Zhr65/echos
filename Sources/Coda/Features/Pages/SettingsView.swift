@@ -54,6 +54,10 @@ struct SettingsView: View {
                 CustomSourcesSection(presentation: customSourcesPresentation)
 
                 #if os(iOS)
+                PlayerVisualSettingsSection()
+                #endif
+
+                #if os(iOS)
                 Section {
                     Picker(selection: $settings.appearance) {
                         ForEach(AppAppearance.allCases) { appearance in

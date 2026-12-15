@@ -11,6 +11,12 @@ struct NowPlayingFluidBackground: View {
     let artworkKey: String?
     let colors: ArtworkColors
     let playing: Bool
+    /// 流体是否流动（关闭时为静态渐变）。
+    var flowing: Bool = true
+    /// 是否随低频节拍响应；关闭时只做缓慢呼吸，不随鼓点起伏。
+    var beatResponse: Bool = true
+    /// 皮肤决定画面强度：极简 / 歌词聚焦时只保留很淡的一层。
+    var intensity: Double = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -33,9 +39,10 @@ struct NowPlayingFluidBackground: View {
 
     var body: some View {
         FluidBackgroundSurface(artwork: artwork, artworkKey: artworkKey, colors: colors,
-            running: playing && !reduceMotion && allowsAnimation && visibility.isVisible,
+            running: flowing && playing && !reduceMotion && allowsAnimation && visibility.isVisible,
             dark: colorScheme == .dark, increasedContrast: contrast == .increased,
-            reduceMotion: reduceMotion)
+            reduceMotion: reduceMotion, beatResponse: beatResponse && flowing,
+            intensity: intensity)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .ignoresSafeArea()
@@ -50,6 +57,8 @@ private struct FluidBackgroundSurface: PlatformViewRepresentable {
     let dark: Bool
     let increasedContrast: Bool
     let reduceMotion: Bool
+    var beatResponse: Bool = true
+    var intensity: Double = 1
 
     #if os(macOS)
     func makeNSView(context: Context) -> FluidBackgroundNativeView { makeView() }
@@ -67,7 +76,8 @@ private struct FluidBackgroundSurface: PlatformViewRepresentable {
 
     private func update(_ view: FluidBackgroundNativeView) {
         view.update(artwork: artwork, artworkKey: artworkKey, colors: colors, running: running, dark: dark,
-                    increasedContrast: increasedContrast, reduceMotion: reduceMotion)
+                    increasedContrast: increasedContrast, reduceMotion: reduceMotion,
+                    beatResponse: beatResponse, intensity: intensity)
     }
 }
 
@@ -583,6 +593,8 @@ final class FluidBackgroundNativeView: PlatformView {
     private var dark: Float = 0
     private var targetDark: Float = 0
     private var increasedContrast = false
+    private var beatResponse = true
+    private var intensity: Double = 1
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -651,12 +663,17 @@ final class FluidBackgroundNativeView: PlatformView {
     #endif
 
     func update(artwork: PlatformImage?, artworkKey: String? = nil, colors: ArtworkColors, running: Bool,
-                dark: Bool, increasedContrast: Bool, reduceMotion: Bool) {
+                dark: Bool, increasedContrast: Bool, reduceMotion: Bool,
+                beatResponse: Bool = true, intensity: Double = 1) {
         let redraw = self.running != running || self.increasedContrast != increasedContrast
             || self.reducedMotion != reduceMotion || (reduceMotion && targetDark != (dark ? 1 : 0))
+            || self.beatResponse != beatResponse
+            || self.intensity != intensity
         self.running = running
         self.reducedMotion = reduceMotion
         self.increasedContrast = increasedContrast
+        self.beatResponse = beatResponse
+        self.intensity = intensity
         targetDark = dark ? 1 : 0
         if reduceMotion || window == nil { self.dark = targetDark }
         CATransaction.begin()
@@ -664,7 +681,7 @@ final class FluidBackgroundNativeView: PlatformView {
         fallback.colors = [PlatformColor(colors.primary).cgColor, PlatformColor(colors.secondary).cgColor]
         fallback.startPoint = .zero
         fallback.endPoint = CGPoint(x: 1, y: 1)
-        fallback.opacity = dark ? 0.73 : 0.98
+        fallback.opacity = (dark ? 0.73 : 0.98) * Float(intensity)
         CATransaction.commit()
         if let artwork {
             let id = ObjectIdentifier(artwork)
@@ -770,8 +787,9 @@ final class FluidBackgroundNativeView: PlatformView {
             bandScratch[i] = live ? Double(spectrum.backgroundLevel(at: i)) : 0
         }
         // Paused: the spots settle down instead of snapping off, and the flow holds still.
-        motion.advance(delta: delta, levels: bandScratch, bassOnset: live ? Double(onsets.bass) : 0,
-                       melodyOnset: live ? Double(onsets.melody) : 0, flowing: running)
+        // Beat response off: keep the slow breathing, drop the kick/melody accents.
+        motion.advance(delta: delta, levels: bandScratch, bassOnset: live && beatResponse ? Double(onsets.bass) : 0,
+                       melodyOnset: live && beatResponse ? Double(onsets.melody) : 0, flowing: running)
         drawFrame()
         updateLink()
     }
@@ -783,11 +801,13 @@ final class FluidBackgroundNativeView: PlatformView {
         guard window != nil, let renderer, let surface, let current,
               bounds.width > 0, bounds.height > 0 else { return }
         let blend = transitionStart.map { min(1, max(0, (CACurrentMediaTime() - $0) / 0.6)) } ?? 1
+        let amplitudes = Float(max(0, min(intensity, 1)))
         let uniforms = ArtworkFlowRenderer.Uniforms(size: SIMD2(Float(bounds.width), Float(bounds.height)),
             time: Float(motion.time), darkness: dark, blend: Float(blend * blend * (3 - 2 * blend)),
-            contrast: increasedContrast ? 1 : 0, energy: Float(motion.energy),
-            bands: motion.bands.map(Float.init), pulse: Float(motion.pulse),
-            melodyPulse: Float(motion.melodyPulse), melody: Float(motion.melody), detail: Float(motion.detail))
+            contrast: increasedContrast ? 1 : 0, energy: Float(motion.energy) * amplitudes,
+            bands: motion.bands.map { Float($0) * amplitudes }, pulse: Float(motion.pulse) * amplitudes,
+            melodyPulse: Float(motion.melodyPulse) * amplitudes, melody: Float(motion.melody) * amplitudes,
+            detail: Float(motion.detail) * amplitudes)
         let previous = previous
         // CAMetalLayer must be visible before nextDrawable, but no Metal wait
         // or command encoding is allowed to hold up the entrance/exit animation.

@@ -42,6 +42,7 @@ struct NowPlayingView: View {
     @EnvironmentObject private var player: PlayerService
     @EnvironmentObject private var account: AccountStore
     @EnvironmentObject private var settings: SettingsManager
+    @StateObject private var visuals = PlayerVisualSettings.shared
     #if os(macOS)
     @EnvironmentObject private var artworkStore: NowPlayingArtworkStore
     #endif
@@ -199,9 +200,28 @@ struct NowPlayingView: View {
     }
 
     private var backdrop: some View {
-        NowPlayingFluidBackground(artwork: artworkImage, artworkKey: player.currentTrack?.album.picUrl,
-                                  colors: colors, playing: player.isPlaying)
-            .environment(\.colorScheme, backgroundColorScheme)
+        let flowOn = visuals.fluid.resolved(reduceMotion: reducePlayerMotion)
+        let beatOn = visuals.beat.resolved(reduceMotion: reducePlayerMotion)
+        return ZStack {
+            switch visuals.style {
+            case .fluid:
+                NowPlayingFluidBackground(artwork: artworkImage, artworkKey: player.currentTrack?.album.picUrl,
+                                          colors: colors, playing: player.isPlaying,
+                                          flowing: flowOn, beatResponse: beatOn)
+            case .aurora:
+                if flowOn {
+                    NowPlayingFluidBackground(artwork: artworkImage, artworkKey: player.currentTrack?.album.picUrl,
+                                              colors: colors, playing: player.isPlaying,
+                                              flowing: true, beatResponse: beatOn, intensity: 0.45)
+                }
+                AuroraBackdrop(colors: colors, playing: player.isPlaying, beat: beatOn)
+            case .minimal:
+                MinimalBackdrop(colors: colors)
+            case .lyricFocus:
+                LyricFocusBackdrop(colors: colors)
+            }
+        }
+        .environment(\.colorScheme, backgroundColorScheme)
     }
 
     #if os(iOS)
@@ -595,14 +615,31 @@ struct NowPlayingView: View {
             let frame = expanded ? portraitArtworkPageFrame : CGRect(x: headerLeading, y: 0, width: 72, height: 72)
             let pausedInset = expanded && !player.isPlaying ? frame.width * (1 - 0.74) / 2 : 0
             let displayedFrame = frame.insetBy(dx: pausedInset, dy: pausedInset)
-            NowPlayingPortraitArtwork(image: artworkImage, isArtworkPage: expanded, isPlaying: player.isPlaying)
-                .frame(width: displayedFrame.width, height: displayedFrame.height)
-                .position(x: displayedFrame.midX, y: displayedFrame.midY)
-                .animation(PortraitPageMotion.artwork(reduced: reducePlayerMotion), value: expanded)
-                .animation(reducePlayerMotion ? nil : PortraitPageMotion.smooth(duration: 0.48),
-                           value: player.isPlaying)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            let stageEnabled = visuals.dynamicCover.resolved(reduceMotion: reducePlayerMotion)
+            let motionEnabled = visuals.coverMotion.resolved(reduceMotion: reducePlayerMotion)
+            if stageEnabled && frame.width > 0 {
+                DynamicArtworkStage(image: artworkImage, size: frame.width,
+                                    playing: player.isPlaying,
+                                    beatEnabled: visuals.beat.resolved(reduceMotion: reducePlayerMotion),
+                                    motionEnabled: motionEnabled,
+                                    cornerRadius: 12)
+                    .frame(width: displayedFrame.width, height: displayedFrame.height)
+                    .position(x: displayedFrame.midX, y: displayedFrame.midY)
+                    .animation(PortraitPageMotion.artwork(reduced: reducePlayerMotion), value: expanded)
+                    .animation(reducePlayerMotion ? nil : PortraitPageMotion.smooth(duration: 0.48),
+                               value: player.isPlaying)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            } else {
+                NowPlayingPortraitArtwork(image: artworkImage, isArtworkPage: expanded, isPlaying: player.isPlaying)
+                    .frame(width: displayedFrame.width, height: displayedFrame.height)
+                    .position(x: displayedFrame.midX, y: displayedFrame.midY)
+                    .animation(PortraitPageMotion.artwork(reduced: reducePlayerMotion), value: expanded)
+                    .animation(reducePlayerMotion ? nil : PortraitPageMotion.smooth(duration: 0.48),
+                               value: player.isPlaying)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
@@ -722,6 +759,7 @@ struct NowPlayingView: View {
 
     private func portraitUtilityBar(allowsArtwork: Bool) -> some View {
         HStack(spacing: 0) {
+            PlaybackModePicker()
             CurrentPlaybackDeviceButton()
                 .layoutPriority(-1)
             Spacer(minLength: 12)
@@ -1261,22 +1299,34 @@ struct NowPlayingView: View {
     }
 
     private func artworkSurface(size: CGFloat, cornerRadius: CGFloat? = nil) -> some View {
-        ZStack {
-            Rectangle()
-                .fill(.white.opacity(0.06))
-                .overlay(
-                    Image(systemName: "music.note")
-                        .font(.system(size: 48, weight: .light))
-                        .foregroundStyle(.white.opacity(0.3))
-                )
-            if let artworkImage {
-                Image(platformImage: artworkImage)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .transition(.opacity)
+        let stageEnabled = visuals.dynamicCover.resolved(reduceMotion: reducePlayerMotion)
+        let motionEnabled = visuals.coverMotion.resolved(reduceMotion: reducePlayerMotion)
+        return Group {
+            if stageEnabled {
+                DynamicArtworkStage(image: artworkImage, size: size,
+                                    playing: player.isPlaying,
+                                    beatEnabled: visuals.beat.resolved(reduceMotion: reducePlayerMotion),
+                                    motionEnabled: motionEnabled,
+                                    cornerRadius: cornerRadius)
+            } else {
+                ZStack {
+                    Rectangle()
+                        .fill(.white.opacity(0.06))
+                        .overlay(
+                            Image(systemName: "music.note")
+                                .font(.system(size: 48, weight: .light))
+                                .foregroundStyle(.white.opacity(0.3))
+                        )
+                    if let artworkImage {
+                        Image(platformImage: artworkImage)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .transition(.opacity)
+                    }
+                }
+                .modifier(PlayerArtworkFrame(size: size, style: .detail, cornerRadius: cornerRadius))
             }
         }
-        .modifier(PlayerArtworkFrame(size: size, style: .detail, cornerRadius: cornerRadius))
         .shadow(color: .black.opacity(0.45), radius: 36, y: 18)
         .animation(.easeIn(duration: 0.25), value: artworkImage != nil)
         .scaleEffect(player.isPlaying ? 1 : 0.95)
@@ -1740,15 +1790,24 @@ struct NowPlayingTrackMoreMenu: View {
             Button { player.cycleQueueOrder() } label: {
                 Label(player.queueOrder.controlHelp, systemImage: player.queueOrder.symbolName)
             }
+            ForEach(PlaybackMode.allCases) { mode in
+                Button {
+                    mode.apply(to: player)
+                } label: {
+                    Label(mode.title + (mode == PlaybackMode.current(player) ? " ✓" : ""),
+                          systemImage: mode.symbolName)
+                }
+            }
             #else
-            Toggle(isOn: Binding(get: { player.shuffleEnabled }, set: { _ in player.toggleShuffle() })) {
-                Label("随机播放", systemImage: "shuffle")
+            ForEach(PlaybackMode.allCases) { mode in
+                Button {
+                    mode.apply(to: player)
+                } label: {
+                    Label(mode.title + (mode == PlaybackMode.current(player) ? " ✓" : ""),
+                          systemImage: mode.symbolName)
+                }
             }
             #endif
-            Button { player.cycleRepeatMode() } label: {
-                Label(player.repeatMode == .one ? "单曲循环" : (player.repeatMode == .off ? "循环关闭" : "列表循环"),
-                      systemImage: player.repeatMode == .one ? "repeat.1" : "repeat")
-            }
         }
         #if os(iOS)
         Button {
