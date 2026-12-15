@@ -30,8 +30,7 @@ struct NowPlayingMoreSheet: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 28)
             }
-            .background(background)
-            .navigationTitle("更多操作")
+            .background(background)            .navigationTitle("更多操作")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -189,6 +188,8 @@ struct NowPlayingMoreSheet: View {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(.white.opacity(0.09), lineWidth: 0.5)
         )
+        .foregroundStyle(.white)
+        .tint(.white)
     }
 
     private var sheetDivider: some View {
