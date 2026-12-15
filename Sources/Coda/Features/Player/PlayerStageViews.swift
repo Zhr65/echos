@@ -153,7 +153,6 @@ struct DynamicArtworkStage: View {
 /// 顺序播放与列表循环的区别：顺序播放到结尾就停，列表循环会回到第一首。
 struct PlaybackModePicker: View {
     @EnvironmentObject private var player: PlayerService
-    @ObservedObject private var settings = PlayerVisualSettings.shared
 
     @State private var showsPicker = false
 

@@ -42,7 +42,7 @@ struct NowPlayingView: View {
     @EnvironmentObject private var player: PlayerService
     @EnvironmentObject private var account: AccountStore
     @EnvironmentObject private var settings: SettingsManager
-    @StateObject private var visuals = PlayerVisualSettings.shared
+    @ObservedObject private var visuals = PlayerVisualSettings.shared
     #if os(macOS)
     @EnvironmentObject private var artworkStore: NowPlayingArtworkStore
     #endif
