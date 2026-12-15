@@ -58,8 +58,8 @@ struct AboutSections<LicensesRoute: Hashable>: View {
             Text("关于")
         } footer: {
             VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
-                Text("Coda 以 GNU AGPL v3.0 开源，使用并参考了多个开源项目。")
-                Text("Coda 是非官方的第三方客户端，与各音乐平台无关。音乐内容与数据均来自当前选择的音乐平台，版权归原权利人所有。")
+                Text("Echos 以 GNU AGPL v3.0 开源，基于 Coda（jishibendd/Coda）修改，并使用和参考了多个开源项目。")
+                Text("Echos 是非官方的第三方客户端，与各音乐平台无关。音乐内容与数据均来自当前选择的音乐平台，版权归原权利人所有。")
             }
         }
     }

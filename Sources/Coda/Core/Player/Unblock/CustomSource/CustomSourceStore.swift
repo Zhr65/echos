@@ -79,7 +79,62 @@ final class CustomSourceStore: ObservableObject {
            let stored = try? JSONDecoder().decode([CustomSource].self, from: data) {
             sources = stored
         }
+        // The built-in source ships with the app; it must be present even on a
+        // fresh install, and stay current after an update.
+        installBuiltinSourceIfNeeded()
     }
+
+    /// The source Echos ships with, so the app can play without the user
+    /// importing anything. It sits at the end of the list, so a script the user
+    /// imported is still tried first.
+    private static let builtinSourceID = "echos.builtin"
+    private static let builtinSourceName = "Echos 内置音源"
+
+    /// Reads the bundled script and adds or refreshes the built-in entry.
+    ///
+    /// The script is replaced on every launch, so a shipped fix reaches a
+    /// device that already has an older copy; the user's own scripts are never
+    /// touched.
+    private func installBuiltinSourceIfNeeded() {
+        guard let script = Self.builtinScript else { return }
+        if let index = sources.firstIndex(where: { $0.id == Self.builtinSourceID }) {
+            guard sources[index].script != script else { return }
+            sources[index].script = script
+            sources[index].name = Self.builtinSourceName
+            sources[index].importedAt = Date()
+            unload(sources[index].id)
+            save()
+            return
+        }
+        let header = Self.header(of: script)
+        let source = CustomSource(
+            id: Self.builtinSourceID,
+            name: Self.builtinSourceName,
+            summary: String((header["description"] ?? "").prefix(200)),
+            version: String((header["version"] ?? "").prefix(24)),
+            author: String((header["author"] ?? "").prefix(48)),
+            homepage: String((header["homepage"] ?? "").prefix(200)),
+            script: script,
+            sourceURL: nil,
+            isEnabled: true,
+            importedAt: Date(),
+            capabilities: nil
+        )
+        sources.append(source)
+        save()
+    }
+
+    /// The bundled script, or nil when the resource is missing.
+    ///
+    /// The macOS packaging script embeds SwiftPM bundles in Contents/Resources;
+    /// on iOS the same bundle sits in the app's Frameworks folder.
+    private static let builtinScript: String? = {
+        let bundle = Bundle.main.url(forResource: "Coda_CodaCore", withExtension: "bundle")
+            .flatMap(Bundle.init(url:)) ?? .module
+        guard let url = bundle.url(forResource: "EchosBuiltinSource", withExtension: "js"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        return text
+    }()
 
     var enabledSources: [CustomSource] { sources.filter(\.isEnabled) }
     var hasEnabledSources: Bool { sources.contains(where: \.isEnabled) }
