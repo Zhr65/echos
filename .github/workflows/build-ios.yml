@@ -1,0 +1,82 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_NAME: Echos
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      # The iOS app lives in its own Xcode project; the SwiftPM package builds
+      # the shared core. Both are needed for a complete app bundle.
+      - name: Build core package
+        run: swift build
+
+      - name: Build iOS app (unsigned)
+        run: |
+          xcodebuild -workspace ios/CodaIOS.xcworkspace -scheme CodaIOS \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/ios-dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            MARKETING_VERSION="0.1.0" CURRENT_PROJECT_VERSION="1" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP="$RUNNER_TEMP/ios-dd/Build/Products/Release-iphoneos/CodaIOS.app"
+          if [ ! -d "$APP" ]; then
+            APP=$(find "$RUNNER_TEMP/ios-dd/Build/Products" -name "*.app" -maxdepth 3 -type d | head -1)
+          fi
+          echo "APP=$APP"
+          mkdir -p "$RUNNER_TEMP/payload/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/payload/Payload/"
+          # Strip the signature: the device-side signer adds its own.
+          rm -rf "$RUNNER_TEMP/payload/Payload/CodaIOS.app/_CodeSignature" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/payload/Payload/CodaIOS.app/embedded.mobileprovision" 2>/dev/null || true
+          mkdir -p dist
+          (cd "$RUNNER_TEMP/payload" && zip -qry "$GITHUB_WORKSPACE/dist/$APP_NAME-unsigned.ipa" Payload)
+          ls -la dist/
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: echos-ios-ipa
+          path: dist/Echos-unsigned.ipa
+          retention-days: 30
+
+      - name: Create Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: dist/Echos-unsigned.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

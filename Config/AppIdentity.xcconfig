@@ -1,6 +1,10 @@
 // Shared product identity. Do not put signing credentials in this file.
-CODA_APP_NAME = Coda
-CODA_BUNDLE_IDENTIFIER = wow.caicai.coda
+//
+// Echos is an AGPL-3.0 derivative of Coda (https://github.com/jishibendd/Coda).
+// The upstream copyright and licence notice are preserved in LICENSE and
+// COPYING; every file that carries an SPDX header keeps its original licence.
+CODA_APP_NAME = Echos
+CODA_BUNDLE_IDENTIFIER = com.echos.music
 CODA_DEVELOPMENT_BUNDLE_IDENTIFIER = $(CODA_BUNDLE_IDENTIFIER).dev
-CODA_REPOSITORY = jishibendd/Coda
-CODA_DEVELOPER_NAME = Wow-CaiCai
+CODA_REPOSITORY = Zhr65/echos
+CODA_DEVELOPER_NAME = Zhr65
