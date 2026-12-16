@@ -237,6 +237,7 @@ enum PlaybackMode: String, CaseIterable, Identifiable {
         }
     }
 
+    @MainActor
     static func current(_ player: PlayerService) -> PlaybackMode {
         if player.shuffleEnabled { return .shuffle }
         switch player.repeatMode {
@@ -246,6 +247,7 @@ enum PlaybackMode: String, CaseIterable, Identifiable {
         }
     }
 
+    @MainActor
     func apply(to player: PlayerService) {
         if self == .shuffle {
             if !player.shuffleEnabled { player.toggleShuffle() }
