@@ -31,6 +31,29 @@ struct ListeningStatsSnapshot: Equatable {
     var hasData: Bool { distinctTracks > 0 || totalSeconds > 0 }
 }
 
+/// 听歌报告的时间范围。
+enum ListeningRange: String, CaseIterable, Identifiable {
+    case all, month, week
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: return "全部"
+        case .month: return "近 30 天"
+        case .week: return "近 7 天"
+        }
+    }
+
+    var days: Int? {
+        switch self {
+        case .all: return nil
+        case .month: return 30
+        case .week: return 7
+        }
+    }
+}
+
 /// Local listening statistics, independent of platform accounts: total time per
 /// song, plays, the hour of day a song was heard, and which days were active.
 /// Written to Application Support as JSON; updates are batched so a playback
@@ -48,10 +71,28 @@ final class ListeningStatsStore: ObservableObject {
         var lastPlayedAt: Date?
     }
 
+    private struct DayTrack: Codable {
+        var plays: Int = 0
+        var seconds: Double = 0
+    }
+
     private struct Stored: Codable {
         var tracks: [StoredTrack] = []
         var hourly: [Double] = Array(repeating: 0, count: 24)
         var days: [String: Double] = [:]
+        /// 每日每首歌的明细，用于按周 / 月筛选报告。
+        var daily: [String: [String: DayTrack]] = [:]
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            tracks = try c.decodeIfPresent([StoredTrack].self, forKey: .tracks) ?? []
+            hourly = try c.decodeIfPresent([Double].self, forKey: .hourly)
+                ?? Array(repeating: 0, count: 24)
+            days = try c.decodeIfPresent([String: Double].self, forKey: .days) ?? [:]
+            daily = try c.decodeIfPresent([String: [String: DayTrack]].self, forKey: .daily) ?? [:]
+        }
     }
 
     private let file: URL
@@ -78,7 +119,14 @@ final class ListeningStatsStore: ObservableObject {
         }
         let hour = Calendar.current.component(.hour, from: date)
         if stored.hourly.indices.contains(hour) { stored.hourly[hour] += clamped }
-        stored.days[dayKey(date), default: 0] += clamped
+        let key = dayKey(date)
+        stored.days[key, default: 0] += clamped
+        var day = stored.daily[key] ?? [:]
+        let id = String(track.id)
+        var entry = day[id] ?? DayTrack()
+        entry.seconds += clamped
+        day[id] = entry
+        stored.daily[key] = day
         dirty = true
         scheduleFlush()
     }
@@ -90,6 +138,13 @@ final class ListeningStatsStore: ObservableObject {
             item.playCount += 1
             item.lastPlayedAt = .now
         }
+        let key = dayKey(.now)
+        var day = stored.daily[key] ?? [:]
+        let id = String(track.id)
+        var entry = day[id] ?? DayTrack()
+        entry.plays += 1
+        day[id] = entry
+        stored.daily[key] = day
         dirty = true
         flushTask?.cancel()
         flushTask = nil
@@ -159,10 +214,36 @@ final class ListeningStatsStore: ObservableObject {
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
+    // MARK: - Queries
+
+    /// 近 N 天每天的收听秒数，用于入口卡上的迷你柱图（第 0 项是最早的一天）。
+    func dailySeconds(days: Int) -> [Double] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        var result: [Double] = []
+        for offset in stride(from: days - 1, through: 0, by: -1) {
+            if let day = calendar.date(byAdding: .day, value: -offset, to: today) {
+                result.append(stored.days[dayKey(day)] ?? 0)
+            } else {
+                result.append(0)
+            }
+        }
+        return result
+    }
+
+    /// 指定范围的报告快照。
+    func snapshot(for range: ListeningRange) -> ListeningStatsSnapshot {
+        guard let days = range.days else { return snapshot }
+        return makeSnapshot(days: days)
+    }
+
     // MARK: - Snapshot
 
-    private func makeSnapshot() -> ListeningStatsSnapshot {
+    private func makeSnapshot(days: Int? = nil) -> ListeningStatsSnapshot {
         var s = ListeningStatsSnapshot()
+        if let days {
+            return makeRangeSnapshot(days: days)
+        }
         let items = stored.tracks.filter { $0.playCount > 0 || $0.seconds > 0 }
         s.totalSeconds = items.reduce(0) { $0 + $1.seconds }
         s.distinctTracks = items.count
@@ -210,6 +291,69 @@ final class ListeningStatsStore: ObservableObject {
         .prefix(10)
         .map { $0 }
 
+        return s
+    }
+
+    /// 按天明细聚合出近 N 天的报告。旧数据没有 daily 明细时，退化为按全部统计展示。
+    private func makeRangeSnapshot(days: Int) -> ListeningStatsSnapshot {
+        var s = ListeningStatsSnapshot()
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let trackByID = Dictionary(stored.tracks.map { ($0.track.id, $0.track) },
+                                   uniquingKeysWith: { first, _ in first })
+        var perTrack: [Int: (plays: Int, seconds: Double)] = [:]
+        var active = 0
+        for offset in 0..<days {
+            guard let day = calendar.date(byAdding: .day, value: -offset, to: today) else { continue }
+            let key = dayKey(day)
+            if (stored.days[key] ?? 0) > 0 { active += 1 }
+            for (idKey, entry) in stored.daily[key] ?? [:] {
+                guard let id = Int(idKey) else { continue }
+                var value = perTrack[id] ?? (plays: 0, seconds: 0)
+                value.plays += entry.plays
+                value.seconds += entry.seconds
+                perTrack[id] = value
+            }
+        }
+        s.activeDays = active
+        s.totalSeconds = perTrack.values.reduce(0) { $0 + $1.seconds }
+        s.distinctTracks = perTrack.count
+
+        // 时段分布没有按天拆分，沿用全部统计的形状。
+        s.hourly = stored.hourly
+        s.peakHour = stored.hourly.enumerated().max { $0.element < $1.element }?.offset ?? 0
+
+        let sorted = perTrack.compactMap { id, value -> ListeningTrackStat? in
+            guard let track = trackByID[id] else { return nil }
+            return ListeningTrackStat(track: track, playCount: value.plays, seconds: value.seconds)
+        }
+        .sorted {
+            if $0.playCount != $1.playCount { return $0.playCount > $1.playCount }
+            if $0.seconds != $1.seconds { return $0.seconds > $1.seconds }
+            return $0.track.name < $1.track.name
+        }
+        s.topTracks = Array(sorted.prefix(10))
+
+        var artists: [String: (plays: Int, seconds: Double)] = [:]
+        for item in sorted {
+            for name in Set(item.track.artists.map(\.name).filter { !$0.isEmpty }) {
+                var value = artists[name] ?? (plays: 0, seconds: 0)
+                value.plays += item.playCount
+                value.seconds += item.seconds
+                artists[name] = value
+            }
+        }
+        s.totalArtists = artists.count
+        s.topArtists = artists.map {
+            ListeningArtistStat(name: $0.key, playCount: $0.value.plays, seconds: $0.value.seconds)
+        }
+        .sorted {
+            if $0.playCount != $1.playCount { return $0.playCount > $1.playCount }
+            if $0.seconds != $1.seconds { return $0.seconds > $1.seconds }
+            return $0.name < $1.name
+        }
+        .prefix(10)
+        .map { $0 }
         return s
     }
 }

@@ -77,6 +77,8 @@ struct NowPlayingView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var playerVoiceOverEnabled
     #endif
     @State private var showLyricsOnMobile = false
+    /// 快捷胶囊“更多”打开的歌曲。
+    @State private var moreSheetTrack: Track?
     private enum IPadPanel { case lyrics, queue, comments }
     @State private var iPadPanel: IPadPanel = .lyrics
     @State private var iPadComments: SongCommentsStore?
@@ -136,6 +138,12 @@ struct NowPlayingView: View {
         }
         .task(id: player.currentTrack?.id) {
             await player.loadCurrentLyricsIfNeeded()
+        }
+        .sheet(item: $moreSheetTrack) { track in
+            NowPlayingMoreSheet(track: track,
+                                showsPlaybackControls: true,
+                                onOpenDestination: openTrackDestination)
+                .environmentObject(player)
         }
         #endif
         .onChange(of: player.currentTrack?.id) { _ in
@@ -483,7 +491,7 @@ struct NowPlayingView: View {
                 if showsFullControls {
                     portraitPlaybackControls(width: width, allowsArtwork: true)
                 } else {
-                    portraitUtilityBar(allowsArtwork: true)
+                    quickBar
                         .frame(width: portraitControlsWidth(availableWidth: width),
                                height: ControlMetrics(width: portraitControlsWidth(availableWidth: width)).utilityHeight)
                 }
@@ -681,7 +689,7 @@ struct NowPlayingView: View {
                                           metrics: ControlMetrics? = nil) -> some View {
         let controlsWidth = portraitControlsWidth(availableWidth: width)
         return playbackControls(width: controlsWidth, animated: true, metrics: metrics) {
-            portraitUtilityBar(allowsArtwork: allowsArtwork)
+            quickBar
         }
         .background {
             Color.clear.contentShape(Rectangle()).onTapGesture {}
@@ -800,6 +808,35 @@ struct NowPlayingView: View {
             }
             .fixedSize(horizontal: true, vertical: false)
         }
+    }
+
+    /// 播放页底部快捷胶囊（歌词 / 队列 / 音源 / 更多），替代竖屏的图标工具条。
+    private var quickBar: some View {
+        NowPlayingQuickBar(
+            showsLyrics: iPadPanel == .lyrics && playlistTrack == nil,
+            showsQueue: iPadPanel == .queue && playlistTrack == nil,
+            onLyrics: {
+                var transaction = Transaction(animation: nil)
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { portraitControlsCollapsed = false }
+                playlistTrack = nil
+                iPadPanel = .lyrics
+                showsSingleColumnLyrics.toggle()
+            },
+            onQueue: {
+                playlistTrack = nil
+                iPadPanel = iPadPanel == .queue ? .lyrics : .queue
+            },
+            onSource: {
+                guard let track = player.currentTrack else { return }
+                MeteredDownloadCenter.shared.playbackSourceRequest = DownloadSourceRequest(track: track)
+            },
+            onMore: {
+                if let track = player.currentTrack {
+                    moreSheetTrack = track
+                }
+            }
+        )
     }
 
     #endif

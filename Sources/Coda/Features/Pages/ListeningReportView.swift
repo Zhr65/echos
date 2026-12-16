@@ -20,8 +20,10 @@ private struct ListeningReportPalette {
 struct ListeningReportView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var store = ListeningStatsStore.shared
+    @State private var range: ListeningRange = .all
     private var phoneLayout = PhonePageLayout()
     private var inset: CGFloat { phoneLayout.contentInset }
+    private var snapshot: ListeningStatsSnapshot { store.snapshot(for: range) }
 
     var body: some View {
         ZStack {
@@ -29,6 +31,7 @@ struct ListeningReportView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Spacing.section) {
                     header
+                    rangePicker
                     overview
                     hourlySection
                     artistsSection
@@ -45,6 +48,16 @@ struct ListeningReportView: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
         #endif
         .preferredColorScheme(.dark)
+    }
+
+    private var rangePicker: some View {
+        Picker("时间范围", selection: $range) {
+            ForEach(ListeningRange.allCases) { item in
+                Text(item.title).tag(item)
+            }
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("listeningRangePicker")
     }
 
     // MARK: - Backdrop
@@ -96,7 +109,7 @@ struct ListeningReportView: View {
     // MARK: - Overview
 
     private var overview: some View {
-        let s = store.snapshot
+        let s = snapshot
         return HStack(spacing: 0) {
             overviewCell(
                 value: "\(s.distinctTracks)",
@@ -150,8 +163,8 @@ struct ListeningReportView: View {
 
     private var hourlySection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.control) {
-            sectionTitle("24 小时听歌时段分布", badge: "高峰 \(String(format: "%02d:00", store.snapshot.peakHour))")
-            HourlyBarChart(values: store.snapshot.hourly)
+            sectionTitle("24 小时听歌时段分布", badge: "高峰 \(String(format: "%02d:00", snapshot.peakHour))")
+            HourlyBarChart(values: snapshot.hourly)
                 .frame(height: 180)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 18)
@@ -162,7 +175,7 @@ struct ListeningReportView: View {
     // MARK: - Artists
 
     private var artistsSection: some View {
-        let s = store.snapshot
+        let s = snapshot
         return VStack(alignment: .leading, spacing: Theme.Spacing.control) {
             sectionTitle("最常听的歌手 Top 10", badge: "共 \(s.totalArtists) 位")
             VStack(spacing: 0) {
@@ -185,7 +198,7 @@ struct ListeningReportView: View {
     // MARK: - Tracks
 
     private var tracksSection: some View {
-        let s = store.snapshot
+        let s = snapshot
         return VStack(alignment: .leading, spacing: Theme.Spacing.control) {
             sectionTitle("单曲循环 Top 10", badge: "共 \(s.distinctTracks) 首")
             VStack(spacing: 0) {
@@ -406,23 +419,24 @@ struct ListeningReportEntryCard: View {
 
     var body: some View {
         let s = store.snapshot
+        let week = store.dailySeconds(days: 7)
         Button {
             openDestination(.listeningReport)
         } label: {
             HStack(spacing: 14) {
-                ZStack {
-                    Circle()
-                        .fill(Theme.accent.opacity(0.22))
-                    Image(systemName: "chart.bar.fill")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(Theme.accent)
-                }
-                .frame(width: 46, height: 46)
-
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("听歌数据报告")
-                        .font(Theme.Typography.cardTitle)
-                        .foregroundStyle(.primary)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        ZStack {
+                            Circle().fill(Theme.accent.opacity(0.22))
+                            Image(systemName: "chart.bar.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(Theme.accent)
+                        }
+                        .frame(width: 32, height: 32)
+                        Text("听歌数据报告")
+                            .font(Theme.Typography.cardTitle)
+                            .foregroundStyle(.primary)
+                    }
                     Text(s.hasData
                          ? "累计听过 \(s.distinctTracks) 首 · 收听 \(ListeningFormat.hours(s.totalSeconds)) 小时 · 近 30 天活跃 \(s.activeDays) 天"
                          : "开始听歌后，这里会出现你的听歌统计")
@@ -432,6 +446,10 @@ struct ListeningReportEntryCard: View {
                 }
 
                 Spacer(minLength: 8)
+
+                MiniWeekBars(values: week)
+                    .frame(width: 78, height: 40)
+
                 Image(systemName: "chevron.right")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.tertiary)
@@ -450,5 +468,26 @@ struct ListeningReportEntryCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("listeningReportEntry")
+        .accessibilityLabel("听歌数据报告，近 7 天共 \(ListeningFormat.hours(week.reduce(0, +))) 小时")
+    }
+}
+
+/// 入口卡上的近 7 天迷你柱图。
+private struct MiniWeekBars: View {
+    let values: [Double]
+
+    var body: some View {
+        let maximum = max(values.max() ?? 0, 1)
+        HStack(alignment: .bottom, spacing: 4) {
+            ForEach(Array(values.enumerated()), id: \.offset) { _, value in
+                let ratio = value > 0 ? max(0.12, value / maximum) : 0.06
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(value > 0 ? Theme.accent : Color.primary.opacity(0.15))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40 * ratio)
+                    .frame(maxHeight: 40, alignment: .bottom)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

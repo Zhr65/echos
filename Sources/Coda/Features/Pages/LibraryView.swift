@@ -7,6 +7,7 @@ struct LibraryView: View {
     @Environment(\.openDestination) private var openDestination
     @EnvironmentObject private var account: AccountStore
     @ObservedObject private var aggregate = AggregateMode.shared
+    @ObservedObject private var gridDensity = LibraryGridDensity.shared
     @State private var showSettings = false
 
     var phoneLayout = PhonePageLayout()
@@ -29,12 +30,24 @@ struct LibraryView: View {
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    showSettings = true
+                Menu {
+                    Button {
+                        gridDensity.toggle()
+                    } label: {
+                        Label(gridDensity.density == .comfortable ? "切换为紧凑网格" : "切换为舒适网格",
+                              systemImage: gridDensity.density == .comfortable
+                                ? "square.grid.3x3" : "square.grid.2x2")
+                    }
+                    Button {
+                        showSettings = true
+                    } label: {
+                        Label("设置", systemImage: "gearshape")
+                    }
                 } label: {
-                    Image(systemName: "gearshape")
+                    Image(systemName: "ellipsis.circle")
                 }
-                .accessibilityLabel("设置")
+                .accessibilityLabel("更多")
+                .accessibilityIdentifier("libraryMoreMenu")
             }
         }
         .sheet(isPresented: $showSettings) {

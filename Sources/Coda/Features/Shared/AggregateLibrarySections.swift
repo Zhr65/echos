@@ -68,6 +68,8 @@ struct AggregateLibrarySections: View {
         if !collections.albums.isEmpty { albumSection }
     }
 
+    @ObservedObject private var gridDensity = LibraryGridDensity.shared
+
     /// Every platform's playlists in one vertical grid, in the user's
     /// platform order: the library no longer groups playlists by platform.
     /// Three lists stay out, by request: Qishui's Douyin-favorites list and
@@ -90,7 +92,8 @@ struct AggregateLibrarySections: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 120)
             } else {
-                CardGrid {
+                CardGrid(minWidth: gridDensity.density.minimumCardWidth,
+                         fixedColumnWidth: gridDensity.density == .comfortable) {
                     ForEach(items) { playlist in
                         Button { openDestination(.playlist(playlist.id)) } label: {
                             PlaylistCoverCard(playlist: playlist,

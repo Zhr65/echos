@@ -332,6 +332,7 @@ struct SearchView: View {
     @EnvironmentObject private var account: AccountStore
     @State private var searchText: String = ""
     @State private var searchKeywords: [String] = []
+    @ObservedObject private var searchHistory = SearchHistoryStore.shared
     @FocusState private var searchFocused: Bool
     @Binding private var focusRequested: Bool
     #if os(iOS)
@@ -348,6 +349,7 @@ struct SearchView: View {
         searchPage
         .onSubmit(of: .search) {
             session.setQuery(searchText)
+            searchHistory.record(searchText)
             #if os(iOS)
             if UIDevice.current.userInterfaceIdiom == .pad, iPadChrome == .legacy {
                 searchFocused = false
@@ -486,6 +488,13 @@ struct SearchView: View {
                         .contentCrossfade(on: session.scope)
                 } else {
                     // 探索 has no separate 精选 page in any layout: browse here.
+                    if !searchHistory.items.isEmpty {
+                        recentSearches
+                    }
+                    ExploreScenePills { keyword in
+                        applyKeyword(keyword)
+                    }
+                    .aboveHorizontalScroller()
                     ExploreShelves()
                 }
                 PlayerClearanceSpacer()
@@ -532,6 +541,53 @@ struct SearchView: View {
         searchFocused = false
         searchText = keyword
         session.setQuery(keyword)
+        searchHistory.record(keyword)
+    }
+
+    /// 最近搜索：点一下重新搜索，长按删除单条。
+    private var recentSearches: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("最近搜索")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("清除") { searchHistory.clear() }
+                    .font(.footnote)
+                    .foregroundStyle(Theme.accent)
+            }
+            .padding(.horizontal, Theme.Layout.contentInset)
+            .accessibilityElement(children: .contain)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(searchHistory.items, id: \.self) { keyword in
+                        Button {
+                            applyKeyword(keyword)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "clock.arrow.circlepath")
+                                    .font(.system(size: 11, weight: .medium))
+                                Text(keyword)
+                            }
+                            .font(.system(size: 13))
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(.primary.opacity(0.06), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("删除", role: .destructive) {
+                                searchHistory.remove(keyword)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, Theme.Layout.contentInset)
+            }
+        }
+        .accessibilityIdentifier("recentSearches")
     }
 
     private var scopePicker: some View {

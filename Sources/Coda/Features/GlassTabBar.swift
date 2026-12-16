@@ -200,9 +200,20 @@ struct IOSMiniPlayerBar: View {
     @ViewBuilder
     private var playerBarSurface: some View {
         if presentation.drawsBackground {
+            // 迷你条取封面主色做实色卡片，底栏保留玻璃，两层不再混在一起。
             content
                 .blocksTouchPassThrough(in: Capsule())
-                .modifier(FloatingGlassSurface(shape: Capsule()))
+                .background {
+                    Capsule(style: .continuous)
+                        .fill(ArtworkPalette.cachedColors(for: player.currentTrack?.album.picUrl)
+                            .map { $0.primary.opacity(0.85) }
+                            ?? Color.black.opacity(0.55))
+                }
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(.white.opacity(0.14), lineWidth: 0.5)
+                )
+                .environment(\.colorScheme, .dark)
         } else {
             content
         }
@@ -258,7 +269,7 @@ struct IOSMiniPlayerBar: View {
 
                 // The compact inline accessory has room for the title only.
                 if !presentation.isInline {
-                    Text(player.currentTrack?.artistNames ?? "Coda")
+                    Text(player.currentTrack?.artistNames ?? "Echos")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

@@ -27,6 +27,13 @@ enum ArtworkPalette {
         return colors
     }
 
+    /// 已经取过色的封面主色；没有则返回 nil。供迷你条实色底使用。
+    @MainActor
+    static func cachedColors(for key: String?) -> ArtworkColors? {
+        guard let key, !key.isEmpty else { return nil }
+        return cache[key]
+    }
+
     private static func compute(from image: PlatformImage) -> ArtworkColors {
         guard let cgImage = image.cgImageRef else { return .fallback }
         let size = 10

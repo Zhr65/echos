@@ -30,7 +30,8 @@ struct NowPlayingMoreSheet: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 28)
             }
-            .background(background)            .navigationTitle("更多操作")
+            .background(background)
+            .navigationTitle("更多操作")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
