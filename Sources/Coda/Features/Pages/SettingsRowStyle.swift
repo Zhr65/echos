@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 设置页行标签：彩色圆角图标块 + 标题 + 可选说明。
-/// 统一设置页的视觉语言：图标块 28×28、圆角 8，
+/// 统一设置页的视觉语言：图标块 30×30、圆角 9、柔和渐变，
 /// 行标题 primary、说明 secondary 且行距紧凑。
 struct SettingsRowLabel: View {
     let icon: String
@@ -11,16 +11,23 @@ struct SettingsRowLabel: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(tint.opacity(0.18))
-                .frame(width: 28, height: 28)
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [tint.opacity(0.92), tint.opacity(0.62)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: 30, height: 30)
                 .overlay(
                     Image(systemName: icon)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(tint)
+                        .foregroundStyle(.white)
                 )
+                .shadow(color: tint.opacity(0.30), radius: 4, y: 2)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
+                    .font(.system(size: 16))
                     .foregroundStyle(.primary)
                 if let detail {
                     Text(detail)
@@ -49,5 +56,21 @@ struct SettingsSectionLabel: View {
         }
         .textCase(nil)
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// 设置页里 `Label(title, systemImage:)` 图标统一成圆角小色块，
+/// 让关于、存储、音源等所有行与 `SettingsRowLabel` 保持同一套视觉语言。
+struct SettingsIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(Theme.accent.opacity(0.16))
+                .frame(width: 26, height: 26)
+                .overlay(configuration.icon
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.accent))
+            configuration.title
+        }
     }
 }

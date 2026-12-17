@@ -438,6 +438,8 @@ struct PlayerTransportControls: View {
     var height: CGFloat = 64
     /// The split player lets glyphs grow with its cover.
     var maxGlyphScale: CGFloat = 1
+    /// 竖屏底部已有播放模式入口（快捷条）时，播放键这一行只保留上一首 / 播放 / 下一首。
+    var showsPlaybackModes: Bool = true
 
     private var glyphScale: CGFloat { min(maxGlyphScale, width / 280) }
 
@@ -466,27 +468,32 @@ struct PlayerTransportControls: View {
     }
 
     var body: some View {
+        let slotWidth = showsPlaybackModes ? width / 5 : width / 3
         HStack(spacing: 0) {
-            PlayerTransportButton(
-                icon: player.isFMMode ? "trash" : orderIcon,
-                label: player.isFMMode ? "不喜欢" : "随机播放",
-                size: 17 * glyphScale, width: width / 5, height: height,
-                active: !player.isFMMode && orderActive
-            ) {
-                if player.isFMMode { player.fmTrash() } else { cycleOrder() }
+            if showsPlaybackModes {
+                PlayerTransportButton(
+                    icon: player.isFMMode ? "trash" : orderIcon,
+                    label: player.isFMMode ? "不喜欢" : "随机播放",
+                    size: 17 * glyphScale, width: width / 5, height: height,
+                    active: !player.isFMMode && orderActive
+                ) {
+                    if player.isFMMode { player.fmTrash() } else { cycleOrder() }
+                }
             }
             PlayerTransportButton(icon: "backward.fill", label: "上一首", size: 28 * glyphScale,
-                                  width: width / 5, height: height, disabled: player.isFMMode, action: player.previous)
+                                  width: slotWidth, height: height, disabled: player.isFMMode, action: player.previous)
             PlayerPlayPauseButton(isPlaying: player.isPlaying, isLoading: player.showsPlaybackLoading,
-                                  size: 40 * glyphScale, width: width / 5, height: height,
+                                  size: 40 * glyphScale, width: slotWidth, height: height,
                                   action: player.togglePlayPause)
                 .accessibilityIdentifier("iPadPlayPauseButton")
             PlayerTransportButton(icon: "forward.fill", label: "下一首", size: 28 * glyphScale,
-                                  width: width / 5, height: height, action: player.next)
-            PlayerTransportButton(icon: player.repeatMode == .one ? "repeat.1" : "repeat",
-                                  label: "循环模式", size: 17 * glyphScale, width: width / 5, height: height,
-                                  active: player.repeatMode != .off, disabled: player.isFMMode,
-                                  action: player.cycleRepeatMode)
+                                  width: slotWidth, height: height, action: player.next)
+            if showsPlaybackModes {
+                PlayerTransportButton(icon: player.repeatMode == .one ? "repeat.1" : "repeat",
+                                      label: "循环模式", size: 17 * glyphScale, width: width / 5, height: height,
+                                      active: player.repeatMode != .off, disabled: player.isFMMode,
+                                      action: player.cycleRepeatMode)
+            }
         }
     }
 }

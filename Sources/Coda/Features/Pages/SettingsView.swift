@@ -16,10 +16,11 @@ struct SettingsView: View {
     @State private var editMode: EditMode = .inactive
     #endif
 
-    /// iPhone presents settings in a sheet with its own stack; Mac and iPad
-    /// show them in the main content column and push shared destinations.
+    /// 设置页内的二级页面（iPhone 与 iPad 共用）。
     private enum SettingsPage: Hashable {
         case licenses
+        case about
+        case storage
     }
 
     private var usesMainColumn: Bool {
@@ -55,9 +56,7 @@ struct SettingsView: View {
 
                 #if os(iOS)
                 PlayerVisualSettingsSection()
-                #endif
 
-                #if os(iOS)
                 Section {
                     Picker(selection: $settings.appearance) {
                         ForEach(AppAppearance.allCases) { appearance in
@@ -112,11 +111,12 @@ struct SettingsView: View {
                 }
                 #endif
 
-                // On iPhone the sheet's openDestination closes settings first.
-                StorageSpaceSections(model: storageModel, pendingDeletion: $pendingStorageDeletion,
-                                     automaticLimitMB: automaticCacheLimitMB) {
-                    openDestination(.downloaded)
-                }
+                #if os(iOS)
+                // iPhone / iPad：关于与存储空间收进二级页，不在设置首页直接铺开。
+                moreSection
+                #else
+                storageSection
+                #endif
 
                 #if os(macOS)
                 Section("通用") {
@@ -129,11 +129,9 @@ struct SettingsView: View {
 
                 if account.provider == .netease { SyncSettingsSection() }
 
-                if usesMainColumn {
-                    AboutSections(licensesRoute: Destination.openSourceLicenses, showsDisclaimer: $showsDisclaimer)
-                } else {
-                    AboutSections(licensesRoute: SettingsPage.licenses, showsDisclaimer: $showsDisclaimer)
-                }
+                #if !os(iOS)
+                AboutSections(licensesRoute: Destination.openSourceLicenses, showsDisclaimer: $showsDisclaimer)
+                #endif
             }
             .pageFormRows()
         }
@@ -153,8 +151,68 @@ struct SettingsView: View {
             switch page {
             case .licenses:
                 OpenSourceLicensesView()
+            case .about:
+                aboutDetailPage
+            case .storage:
+                storageDetailPage
             }
         }
+    }
+
+    // MARK: - About & storage
+
+    private var moreSection: some View {
+        Section {
+            NavigationLink(value: SettingsPage.about) {
+                SettingsRowLabel(icon: "info.circle.fill", title: "关于 Echos",
+                                 tint: Color(red: 0.42, green: 0.55, blue: 0.95),
+                                 detail: "版本、更新与项目信息")
+            }
+            NavigationLink(value: SettingsPage.storage) {
+                SettingsRowLabel(icon: "internaldrive.fill", title: "存储空间",
+                                 tint: Color(red: 0.96, green: 0.62, blue: 0.20),
+                                 detail: "缓存、下载与占用管理")
+            }
+        } header: {
+            SettingsSectionLabel("更多")
+        }
+        .pageFormNavigationRow()
+    }
+
+    private var aboutDetailPage: some View {
+        Form {
+            AboutSections(licensesRoute: SettingsPage.licenses, showsDisclaimer: $showsDisclaimer)
+                .pageFormRows()
+        }
+        .pageFormStyle()
+        .navigationTitle("关于 Echos")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .sheet(isPresented: $showsDisclaimer) { DisclaimerView() }
+    }
+
+    private var storageSection: some View {
+        StorageSpaceSections(model: storageModel, pendingDeletion: $pendingStorageDeletion,
+                             automaticLimitMB: automaticCacheLimitMB) {
+            openDestination(.downloaded)
+        }
+    }
+
+    private var storageDetailPage: some View {
+        Form {
+            StorageSpaceSections(model: storageModel, pendingDeletion: $pendingStorageDeletion,
+                                 automaticLimitMB: automaticCacheLimitMB) {
+                openDestination(.downloaded)
+            }
+        }
+        .pageFormStyle()
+        .navigationTitle("存储空间")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .storageSpaceHost(model: storageModel, pendingDeletion: $pendingStorageDeletion,
+                          automaticLimitMB: $automaticCacheLimitMB)
     }
 
 }

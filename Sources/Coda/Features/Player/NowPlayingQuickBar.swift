@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 播放页底部快捷胶囊：歌词 / 队列 / 音源 / 更多，一屏可见。
-/// 只在 iPhone 竖屏显示，横屏与 iPad 仍用原有的底部工具条。
+/// 播放页底部快捷胶囊：歌词 / 队列 / 播放模式 / 音源 / 更多，一屏可见。
+/// 播放模式只在这里出现（播放键那一行不再重复随机 / 循环按钮）。
 #if os(iOS)
 struct NowPlayingQuickBar: View {
     @EnvironmentObject private var player: PlayerService
@@ -12,10 +12,18 @@ struct NowPlayingQuickBar: View {
     let onSource: () -> Void
     let onMore: () -> Void
 
+    @State private var showsModePicker = false
+
+    private var mode: PlaybackMode { PlaybackMode.current(player) }
+
     var body: some View {
         HStack(spacing: 0) {
             quickButton("歌词", symbol: "quote.bubble", active: showsLyrics, action: onLyrics)
             quickButton("队列", symbol: "list.bullet", active: showsQueue, action: onQueue)
+            quickButton("模式", symbol: mode.symbolName, active: false) {
+                showsModePicker = true
+            }
+            .accessibilityLabel("播放模式：\(mode.title)")
             quickButton("音源", symbol: "slider.horizontal.3", active: false, action: onSource)
             quickButton("更多", symbol: "ellipsis", active: false, action: onMore)
         }
@@ -32,6 +40,18 @@ struct NowPlayingQuickBar: View {
         .contentShape(Capsule())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nowPlayingQuickBar")
+        .confirmationDialog("播放模式", isPresented: $showsModePicker, titleVisibility: .visible) {
+            ForEach(PlaybackMode.allCases) { item in
+                Button {
+                    item.apply(to: player)
+                    ToastCenter.shared.show("已切换：\(item.title)")
+                } label: {
+                    Text(item.title + (item == mode ? " ✓" : ""))
+                }
+            }
+        } message: {
+            Text(mode.description)
+        }
     }
 
     private func quickButton(_ title: String, symbol: String, active: Bool,

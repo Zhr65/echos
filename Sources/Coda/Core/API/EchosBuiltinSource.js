@@ -53,12 +53,15 @@ function get(path, query) {
 
 /**
  * 歌曲名与歌手，用于在自建服务里定位同一首歌。
+ * LX 传入的 info 形如 { type: 'exhigh', musicInfo: { name, singer, ... } }。
  */
 function queryOf(info) {
-  const name = info.name || info.songname || ''
-  const singer = info.singer || info.singerName || ''
+  const meta = (info && info.musicInfo) || info || {}
+  const name = meta.name || meta.songname || ''
+  const singer = meta.singer || meta.singerName || ''
+  const firstSinger = String(singer).split(/[、/&,，]/)[0].trim()
   return {
-    q: [name, singer].filter(Boolean).join(' ').trim() || name,
+    q: [name, firstSinger].filter(Boolean).join(' ').trim() || name,
     type: 'songs',
     limit: 5,
     offset: 0,
@@ -69,20 +72,42 @@ function queryOf(info) {
  * 在自建服务里搜索，取最贴近的一首。返回其 id 与展示信息。
  */
 async function searchTrack(info) {
+  const meta = (info && info.musicInfo) || info || {}
   const data = await get('/api/search', queryOf(info))
   const songs = (data && data.songs) || []
   if (!songs.length) throw new Error('自建音源没有找到这首歌')
-  const name = (info.name || '').trim()
-  const singer = (info.singer || '').trim()
-  // 同名时优先歌手完全匹配的
+  const name = String(meta.name || '').trim()
+  const singer = String(meta.singer || '').trim()
+  const firstSinger = singer.split(/[、/&,，]/)[0].trim()
+  // 同名时优先歌手匹配的
   let picked = songs[0]
-  if (singer) {
+  if (firstSinger) {
     const exact = songs.find(
-      (s) => s.artists && s.artists.indexOf(singer.split('、')[0]) >= 0
+      (s) => s.artists && s.artists.indexOf(firstSinger) >= 0
     )
     if (exact) picked = exact
   }
+  if (name && picked && picked.name) {
+    const same = songs.find(
+      (s) => s.name === name && (!firstSinger || (s.artists && s.artists.indexOf(firstSinger) >= 0))
+    )
+    if (same) picked = same
+  }
   return picked
+}
+
+/**
+ * LX 的质量 token（128k / 320k / flac / flac24bit）对应自建服务的 quality 参数。
+ */
+function qualityOf(info) {
+  const raw = (info && typeof info.type === 'string' && info.type) || '320k'
+  switch (raw) {
+    case '128k': return 'standard'
+    case '320k': return 'exhigh'
+    case 'flac': return 'lossless'
+    case 'flac24bit': return 'hires'
+    default: return raw
+  }
 }
 
 /**
@@ -90,7 +115,7 @@ async function searchTrack(info) {
  */
 async function playURL(info) {
   const track = await searchTrack(info)
-  const data = await get('/api/play/' + track.id, { quality: 'exhigh' })
+  const data = await get('/api/play/' + track.id, { quality: qualityOf(info) })
   const url = data && data.url
   if (!url) throw new Error('自建音源没有返回播放地址')
   return url

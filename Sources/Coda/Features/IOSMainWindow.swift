@@ -914,9 +914,10 @@ public struct IOSMainWindow: View {
             .animation(.spring(duration: 0.35), value: player.hasCurrentTrack)
     }
 
-    /// The player loads its own artwork; the shared copy serves the ambient background.
+    /// The player loads its own artwork; the shared copy serves the ambient background
+    /// and the home fluid backdrop shown while a song is playing.
     private var needsSharedArtwork: Bool {
-        settings.showMainWindowAmbientBackground
+        settings.showMainWindowAmbientBackground || player.hasCurrentTrack
     }
 
     @ViewBuilder

@@ -6,12 +6,40 @@ struct AggregateHomeView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openDestination) private var openDestination
     @EnvironmentObject private var account: AccountStore
+    @EnvironmentObject private var artworkStore: NowPlayingArtworkStore
     @ObservedObject private var mode = AggregateMode.shared
+    @ObservedObject private var player = PlayerService.shared
+    @ObservedObject private var visuals = PlayerVisualSettings.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = AggregateHomeModel.shared
     @ObservedObject private var accounts = MusicAccountManager.shared
 
     private var providerKey: String {
         mode.browsingProviders.map { "\($0.rawValue):\(mode.userID(of: $0) ?? "")" }.joined(separator: "|")
+    }
+
+    /// 主页背景：播放中时叠加随封面色彩流动的流体层，静止时回到系统底色。
+    private var homeBackground: some View {
+        let fluidOn = visuals.fluid.resolved(reduceMotion: reduceMotion)
+        return ZStack {
+            Theme.LikedMusic.background(colorScheme)
+            if player.isPlaying, fluidOn, player.hasCurrentTrack {
+                NowPlayingFluidBackground(
+                    artwork: artworkStore.artwork,
+                    artworkKey: player.currentTrack?.album.picUrl,
+                    colors: artworkStore.colors,
+                    playing: true,
+                    flowing: true,
+                    beatResponse: visuals.beat.resolved(reduceMotion: reduceMotion),
+                    intensity: 0.9
+                )
+                .opacity(colorScheme == .dark ? 0.42 : 0.28)
+                .allowsHitTesting(false)
+            }
+        }
+        .ignoresSafeArea()
+        .animation(.easeInOut(duration: 0.7), value: player.isPlaying)
+        .animation(.easeInOut(duration: 0.7), value: player.currentTrack?.id)
     }
 
     /// The liked library arrives after the page; similar songs wait for it.
@@ -48,7 +76,7 @@ struct AggregateHomeView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .environment(\.denseTrackRows, true)
-        .background(Theme.LikedMusic.background(colorScheme))
+        .background(homeBackground)
         .appTabRootNavigationTitle(String(localized: "推荐"))
         .task(id: likedKey) {
             for home in model.homes { await home.loadSuggestions(force: false) }

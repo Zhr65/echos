@@ -40,7 +40,8 @@ final class LXScriptRuntime: @unchecked Sendable {
     }
 
     static let initTimeout: TimeInterval = 12
-    static let callTimeout: TimeInterval = 12
+    /// 自建音源解析 play 地址偶尔要 20 秒以上（上游多源回退），给足时间。
+    static let callTimeout: TimeInterval = 35
     private static let log = Logger(subsystem: "wow.caicai.coda", category: "custom-source")
     private static let userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
@@ -63,8 +64,8 @@ final class LXScriptRuntime: @unchecked Sendable {
         configuration.httpShouldSetCookies = false
         configuration.httpCookieAcceptPolicy = .never
         configuration.urlCache = nil
-        configuration.timeoutIntervalForRequest = 15
-        configuration.timeoutIntervalForResource = 30
+        configuration.timeoutIntervalForRequest = 30
+        configuration.timeoutIntervalForResource = 60
         session = URLSession(configuration: configuration)
     }
 
