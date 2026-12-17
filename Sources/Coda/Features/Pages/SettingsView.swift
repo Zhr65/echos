@@ -54,6 +54,8 @@ struct SettingsView: View {
 
                 CustomSourcesSection(presentation: customSourcesPresentation)
 
+                EchosExtensionsSection()
+
                 #if os(iOS)
                 PlayerVisualSettingsSection()
 

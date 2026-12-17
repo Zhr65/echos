@@ -590,6 +590,7 @@ final class PlayerService: ObservableObject {
             isPlaying = engine.state == .playing || engine.state == .loading
             if isPlaying { scrobbleStartIfNeeded() }
         }
+        EchosExtensionStore.shared.emit("playState", payload: ["playing": isPlaying])
         NowPlayingManager.shared.updateElapsed(progress, rate: isPlaying ? 1 : 0)
     }
 
@@ -1147,9 +1148,28 @@ final class PlayerService: ObservableObject {
             pendingAutoAdvance = !userInitiated
             startPlaying(track)
         case .queue(let idx):
-            currentIndex = idx
+            // 扩展的排序规则（rules@1）：仅在按列表顺序前进时生效，随机模式不受影响。
+            var target = idx
+            if !shuffleEnabled, repeatMode != .one, activeQueue.count > 2 {
+                let upcoming = Array((currentIndex + 1)..<activeQueue.count)
+                if !upcoming.isEmpty,
+                   let ordered = EchosExtensionStore.shared.reordered(
+                        indices: upcoming,
+                        payload: [
+                            "current": currentTrack.map { ["id": $0.id, "name": $0.name, "artist": $0.artistNames] } as Any,
+                            "upcoming": upcoming.map { index in
+                                ["id": activeQueue[index].id, "name": activeQueue[index].name,
+                                 "artist": activeQueue[index].artistNames,
+                                 "album": activeQueue[index].album.name]
+                            },
+                        ]),
+                   let first = ordered.first {
+                    target = first
+                }
+            }
+            currentIndex = target
             pendingAutoAdvance = !userInitiated
-            startPlaying(activeQueue[idx])
+            startPlaying(activeQueue[target])
         case .loadMoreQishui(let feed):
             loadMoreQishui(feed, userInitiated: userInitiated)
         case .endOfQueue:
@@ -1273,6 +1293,14 @@ final class PlayerService: ObservableObject {
 
         NowPlayingManager.shared.updateMetadata(for: track, duration: track.duration)
         persistState()
+        EchosExtensionStore.shared.emit("songChanged", payload: [
+            "id": track.id,
+            "name": track.name,
+            "artist": track.artistNames,
+            "album": track.album.name,
+            "duration": track.duration,
+            "source": track.provider.rawValue,
+        ])
 
         trackResolution?.task.cancel()
         let resolution = Task {

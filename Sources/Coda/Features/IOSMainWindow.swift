@@ -884,6 +884,9 @@ public struct IOSMainWindow: View {
                     IOSUpdater.shared.check(interactive: false)
                 }
             }
+            .task {
+                await EchosExtensionStore.shared.bootstrap()
+            }
             .task(id: needsSharedArtwork) {
                 artworkStore.setArtworkNeeded(needsSharedArtwork)
             }
