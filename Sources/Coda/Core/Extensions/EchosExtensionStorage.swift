@@ -1,8 +1,8 @@
 import Foundation
 
 /// 每个扩展独立的一小块键值存储（UserDefaults 命名空间），最大 1 MB。
-@MainActor
-final class EchosExtensionStorage {
+/// 脚本回调在扩展队列上执行，因此这些方法不绑定到主线程；UserDefaults 本身线程安全。
+final class EchosExtensionStorage: @unchecked Sendable {
     static let shared = EchosExtensionStorage()
 
     private let defaults = UserDefaults.standard
