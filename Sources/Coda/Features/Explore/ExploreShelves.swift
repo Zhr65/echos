@@ -29,7 +29,7 @@ private struct ExploreToplists: View {
     var body: some View {
         // The container keeps the shelf exactly one row of the lazy stack.
         VStack(alignment: .leading, spacing: 0) {
-            HomeToplistsSection(model: model, contentInset: phoneLayout.contentInset)
+            EchosRankingShelf()
             if model.toplists.isEmpty, !model.loadingModules.contains(.toplists) {
                 HStack(spacing: Theme.Spacing.control) {
                     Text("暂无内容").foregroundStyle(.secondary)
@@ -39,6 +39,7 @@ private struct ExploreToplists: View {
                 .frame(maxWidth: .infinity, minHeight: 64)
             }
         }
+        .padding(.horizontal, phoneLayout.contentInset)
         .environment(\.denseTrackRows, true)
         .accessibilityIdentifier("exploreToplists")
         .task(id: providers) { await model.loadToplists(of: providers) }

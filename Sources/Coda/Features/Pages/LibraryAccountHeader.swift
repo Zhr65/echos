@@ -36,9 +36,8 @@ struct LibraryAccountHeader<More: View>: View {
     let onCloud: () -> Void
     let onRecents: () -> Void
     let onDownloads: () -> Void
+    @Binding var selection: MusicProvider?
     @ViewBuilder var more: () -> More
-
-    @State private var selection: MusicProvider?
 
     /// The avatar's side, which is also the right column's height: the platform
     /// line sits on the avatar's top edge and the shortcuts on its bottom edge.

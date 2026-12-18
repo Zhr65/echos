@@ -540,6 +540,7 @@ struct AccountDetailsView: View {
     @State private var recordError: String?
     @State private var detail: NeteaseAPI.UserDetailResponse?
     @State private var detailFailed = false
+    @State private var selectedProvider: MusicProvider?
 
     private let rankingOnly: Bool
 
@@ -561,7 +562,8 @@ struct AccountDetailsView: View {
                         rankingSongs
                     }
                     if !rankingOnly {
-                        AggregateLibrarySections(sectionSpacing: layout.sectionSpacing)
+                        AggregateLibrarySections(sectionSpacing: layout.sectionSpacing,
+                                                 providerFilter: effectiveProvider)
                     }
                     PlayerClearanceSpacer()
                 }
@@ -624,6 +626,11 @@ struct AccountDetailsView: View {
 
     private var libraryEntries: [LibraryAccountEntry] { LibraryAccountEntry.enabled }
 
+    private var effectiveProvider: MusicProvider? {
+        if let selectedProvider, aggregate.providers.contains(selectedProvider) { return selectedProvider }
+        return aggregate.providers.contains(account.provider) ? account.provider : aggregate.providers.first
+    }
+
     /// Every enabled account side by side, in the user's platform order.
     private var libraryHeader: some View {
         LibraryAccountHeader(
@@ -633,7 +640,8 @@ struct AccountDetailsView: View {
             onLogin: openLogin,
             onCloud: { openDestination(.cloud) },
             onRecents: { openDestination(.recents) },
-            onDownloads: { openDestination(.downloaded) }
+            onDownloads: { openDestination(.downloaded) },
+            selection: $selectedProvider
         ) {
             if aggregate.providers.contains(where: { $0.supports(.collectionAlbums) || $0.supports(.collectionArtists) }) {
                 Button { openDestination(.collections) } label: { Label("我的收藏", systemImage: "star") }

@@ -9,6 +9,7 @@ struct LibraryView: View {
     @ObservedObject private var aggregate = AggregateMode.shared
     @ObservedObject private var gridDensity = LibraryGridDensity.shared
     @State private var showSettings = false
+    @State private var selectedProvider: MusicProvider?
 
     var phoneLayout = PhonePageLayout()
     private var isPhone: Bool { phoneLayout.isEnabled }
@@ -91,7 +92,9 @@ struct LibraryView: View {
                 // 听歌报告入口：放在歌单网格上方
                 ListeningReportEntryCard()
                     .padding(.horizontal, phoneLayout.contentInset)
-                if !aggregate.providers.isEmpty { AggregateLibrarySections() }
+                if !aggregate.providers.isEmpty {
+                    AggregateLibrarySections(providerFilter: effectiveProvider)
+                }
                 PlayerClearanceSpacer()
             }
             .appTabRootTitleLift()
@@ -110,7 +113,9 @@ struct LibraryView: View {
 
             if !aggregate.providers.isEmpty {
                 Section {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.section) { AggregateLibrarySections() }
+                    VStack(alignment: .leading, spacing: Theme.Spacing.section) {
+                        AggregateLibrarySections(providerFilter: effectiveProvider)
+                    }
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -132,10 +137,17 @@ struct LibraryView: View {
             onLogin: { showLogin = true },
             onCloud: { openPhoneShortcut(.cloud) },
             onRecents: { openPhoneShortcut(.recents, requiresLogin: false) },
-            onDownloads: { openPhoneShortcut(.downloaded, requiresLogin: false) }
+            onDownloads: { openPhoneShortcut(.downloaded, requiresLogin: false) },
+            selection: $selectedProvider
         ) {
             profileMoreActions
         }
+    }
+
+    /// 没手动选过（或选中的平台已退出）时，用当前登录平台。
+    private var effectiveProvider: MusicProvider? {
+        if let selectedProvider, aggregate.providers.contains(selectedProvider) { return selectedProvider }
+        return aggregate.providers.contains(account.provider) ? account.provider : aggregate.providers.first
     }
 
     private func openPhoneShortcut(_ destination: Destination, requiresLogin: Bool = true) {

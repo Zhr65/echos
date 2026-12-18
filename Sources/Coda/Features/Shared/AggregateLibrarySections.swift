@@ -60,22 +60,25 @@ struct AggregateLibrarySections: View {
     var sectionSpacing: CGFloat = Theme.Spacing.control
     /// The enclosing List already insets its section contents.
     var insetsHeaders = true
+    /// 非 nil 时只显示这个平台的歌单（音乐库按头像切换平台）。
+    var providerFilter: MusicProvider?
     @State private var creatingFor: MusicProvider?
     @State private var newPlaylistName = ""
 
     var body: some View {
         mergedSection
-        if !collections.albums.isEmpty { albumSection }
+        if providerFilter == nil, !collections.albums.isEmpty { albumSection }
     }
 
     @ObservedObject private var gridDensity = LibraryGridDensity.shared
 
     /// Every platform's playlists in one vertical grid, in the user's
-    /// platform order: the library no longer groups playlists by platform.
+    /// platform order; when `providerFilter` is set only that platform is shown.
     /// Three lists stay out, by request: Qishui's Douyin-favorites list and
     /// the Bodian and QQ liked-songs lists.
     private var mergedSection: some View {
-        let items = mode.providers.flatMap { provider in
+        let providers = providerFilter.map { [$0] } ?? mode.providers
+        let items = providers.flatMap { provider in
             mode.orderedPlaylists(of: provider, likedID: account.likedSongsPlaylist?.id)
                 .filter { !Self.isHiddenInLibrary($0, provider: provider) }
         }
@@ -92,17 +95,31 @@ struct AggregateLibrarySections: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 120)
             } else {
-                CardGrid(minWidth: gridDensity.density.minimumCardWidth,
-                         fixedColumnWidth: gridDensity.density == .comfortable) {
-                    ForEach(items) { playlist in
-                        Button { openDestination(.playlist(playlist.id)) } label: {
-                            PlaylistCoverCard(playlist: playlist,
-                                              subtitle: String(localized: "\(playlist.trackCount) 首歌曲"))
+                if gridDensity.density == .compact {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.Spacing.component, alignment: .top), count: 3),
+                              alignment: .leading, spacing: Theme.Spacing.group) {
+                        ForEach(items) { playlist in
+                            Button { openDestination(.playlist(playlist.id)) } label: {
+                                PlaylistCoverCard(playlist: playlist,
+                                                  subtitle: String(localized: "\(playlist.trackCount) 首歌曲"))
+                            }
+                            .buttonStyle(.interactiveCard)
                         }
-                        .buttonStyle(.interactiveCard)
                     }
+                    .padding(.horizontal, insetsHeaders ? Theme.Layout.contentInset : 0)
+                } else {
+                    CardGrid(minWidth: gridDensity.density.minimumCardWidth,
+                             fixedColumnWidth: gridDensity.density == .comfortable) {
+                        ForEach(items) { playlist in
+                            Button { openDestination(.playlist(playlist.id)) } label: {
+                                PlaylistCoverCard(playlist: playlist,
+                                                  subtitle: String(localized: "\(playlist.trackCount) 首歌曲"))
+                            }
+                            .buttonStyle(.interactiveCard)
+                        }
+                    }
+                    .padding(.horizontal, insetsHeaders ? Theme.Layout.contentInset : 0)
                 }
-                .padding(.horizontal, insetsHeaders ? Theme.Layout.contentInset : 0)
             }
         }
         .accessibilityElement(children: .contain)
