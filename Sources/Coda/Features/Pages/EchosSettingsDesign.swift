@@ -87,6 +87,8 @@ struct EchosWaveShape: Shape {
 struct EchosSectionHeader: View {
     let title: LocalizedStringKey
 
+    init(_ title: LocalizedStringKey) { self.title = title }
+
     var body: some View {
         HStack(spacing: 7) {
             Circle()
