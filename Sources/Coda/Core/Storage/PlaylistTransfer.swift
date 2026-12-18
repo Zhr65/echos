@@ -24,8 +24,6 @@ struct PlaylistTransferMatch: Codable, Hashable {
     let targetTrack: Track?
     let quality: TransferMatchQuality
     let score: Double
-    /// 目标平台上原本就在歌单里的歌（用于去重）
-    var alreadyInTarget: Bool = false
 }
 
 struct PlaylistTransferItem: Codable, Hashable {
@@ -46,15 +44,11 @@ enum PlaylistTransferMatcher {
     /// 归一化：小写、去括号版本词、去空白与标点。
     static func normalize(_ text: String) -> String {
         var value = text.lowercased()
-        if let range = value.range(of: "（[^）]*）|"[^"]*"|【[^】]*】", options: .regularExpression) {
-            value.removeSubrange(range)
-        }
-        if let range = value.range(of: "\\([^)]*\\)", options: .regularExpression) {
-            value.removeSubrange(range)
+        for pattern in ["（[^）]*）", "【[^】]*】", "\\([^)]*\\)", "\\[[^\\]]*\\]"] {
+            value = value.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
         }
         let dropped = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
-        value = value.components(separatedBy: dropped).joined()
-        return value
+        return value.components(separatedBy: dropped).joined()
     }
 
     private static func hasVersionTag(_ text: String) -> Bool {
@@ -175,7 +169,8 @@ final class PlaylistTransferSession: ObservableObject {
                 do {
                     let found = try await searchOnTarget(source)
                     items[index].match = found
-                    items[index].state = found?.targetTrack == nil ? .skipped : .matched
+                    let usable = found?.targetTrack != nil && found?.quality != .uncertain
+                    items[index].state = usable ? .matched : .skipped
                 } catch {
                     items[index].state = .failed
                     items[index].error = error.localizedDescription
@@ -226,7 +221,6 @@ final class PlaylistTransferSession: ObservableObject {
 
     /// 当前目标歌单已包含的歌曲 ID（新建歌单时为空）。
     private var existingTargetIDs: Set<Int> = []
-
     /// 创建目标歌单并写入所有已匹配曲目。
     func write() async {
         guard stage == .matched || stage == .finished else { return }
@@ -234,7 +228,9 @@ final class PlaylistTransferSession: ObservableObject {
         do {
             let newID = try await createTargetPlaylist()
             targetPlaylistID = newID
-            let matched = items.indices.filter { items[$0].match?.targetTrack != nil }
+            let matched = items.indices.filter {
+                items[$0].state == .matched && items[$0].match?.targetTrack != nil
+            }
             guard !matched.isEmpty else {
                 stage = .failed("没有匹配到可写入的歌曲")
                 return
