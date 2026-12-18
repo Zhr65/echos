@@ -63,6 +63,7 @@ struct PlaylistDetailView: View {
     @State private var showRename = false
     @State private var isRenaming = false
     @State private var playlistName = ""
+    @State private var showTransfer = false
     @Environment(\.dismiss) private var dismiss
     @State private var searchFocused = false
     #if os(iOS)
@@ -377,8 +378,17 @@ struct PlaylistDetailView: View {
             } label: { Label("排序方式", systemImage: "arrow.up.arrow.down") }
             DownloadCollectionButton(tracks: model.tracks, owner: "playlist:\(playlistID)", name: detail.name,
                                      enabled: model.canDownloadAll, menuPresentation: true)
+            Button {
+                showTransfer = true
+            } label: {
+                Label("传输到其他平台", systemImage: "arrow.left.arrow.right.square")
+            }
+            .disabled(playable.isEmpty)
         } label: {
             PlaylistMoreLabel()
+        }
+        .sheet(isPresented: $showTransfer) {
+            PlaylistTransferView(sourceProvider: provider, playlistID: playlistID, playlistName: detail.name)
         }
         .sheet(isPresented: $showFullDescription) {
             ScenePreservingScrollView {
