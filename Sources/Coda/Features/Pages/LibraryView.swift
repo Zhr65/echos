@@ -92,6 +92,9 @@ struct LibraryView: View {
                 // 听歌报告入口：放在歌单网格上方
                 ListeningReportEntryCard()
                     .padding(.horizontal, phoneLayout.contentInset)
+                // Echos 原创功能：声纹
+                EchosSoundPrintEntryCard()
+                    .padding(.horizontal, phoneLayout.contentInset)
                 if !aggregate.providers.isEmpty {
                     AggregateLibrarySections(providerFilter: effectiveProvider)
                 }

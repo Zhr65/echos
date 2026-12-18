@@ -104,7 +104,7 @@ struct PlaylistTransferView: View {
                         HStack(spacing: 12) {
                             PlatformMark(provider: provider, size: 20)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(provider.name + " 音乐".replacingOccurrences(of: "音乐 音乐", with: " 音乐"))
+                                Text(provider.name)
                                     .font(.system(size: 15, weight: .semibold))
                                 Text("将新建一个同名歌单，逐首匹配并写入")
                                     .font(.system(size: 12))

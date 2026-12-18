@@ -52,25 +52,29 @@ struct NowPlayingMoreSheet: View {
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
-            CachedAsyncImage(url: track.album.picUrl?.resizedImageURL(128)) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(.white.opacity(0.10))
-            }
-            .frame(width: 52, height: 52)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                CachedAsyncImage(url: track.album.picUrl?.resizedImageURL(128)) {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(.white.opacity(0.10))
+                }
+                .frame(width: 52, height: 52)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(track.name)
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                Text(track.artistNames)
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.55))
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(track.name)
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text(track.artistNames)
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            EchosSoundPrintView(printValue: .of(track: track), height: 30,
+                                color: Theme.accent, animated: false)
         }
         .padding(.top, 8)
     }
