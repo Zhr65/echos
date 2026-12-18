@@ -56,7 +56,6 @@ struct EchosExtensionsSection: View {
         }
         .alert("从链接安装扩展", isPresented: $showingLinkPrompt) {
             TextField("https://", text: $link)
-                .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             Button("安装") {
                 Task { await installFromLink() }
@@ -150,7 +149,7 @@ struct EchosExtensionsSection: View {
             do {
                 let data = try Data(contentsOf: url)
                 _ = try store.install(data: data, origin: .file(url.lastPathComponent))
-                store.bootstrap()
+                Task { await self.startExtensions() }
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -169,9 +168,13 @@ struct EchosExtensionsSection: View {
         }
         do {
             _ = try await store.install(url: url)
-            store.bootstrap()
+            await startExtensions()
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    private func startExtensions() async {
+        await store.bootstrap()
     }
 }

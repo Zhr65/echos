@@ -82,6 +82,8 @@ final class ListeningStatsStore: ObservableObject {
         var days: [String: Double] = [:]
         /// 每日每首歌的明细，用于按周 / 月筛选报告。
         var daily: [String: [String: DayTrack]] = [:]
+        /// 是否已从旧的播放历史（playback-history.json）补录过播放次数。
+        var historyMigrated: Bool = false
 
         init() {}
 
@@ -92,6 +94,7 @@ final class ListeningStatsStore: ObservableObject {
                 ?? Array(repeating: 0, count: 24)
             days = try c.decodeIfPresent([String: Double].self, forKey: .days) ?? [:]
             daily = try c.decodeIfPresent([String: [String: DayTrack]].self, forKey: .daily) ?? [:]
+            historyMigrated = try c.decodeIfPresent(Bool.self, forKey: .historyMigrated) ?? false
         }
     }
 
@@ -202,11 +205,47 @@ final class ListeningStatsStore: ObservableObject {
     // MARK: - Persistence
 
     private func load() {
-        guard let data = try? Data(contentsOf: file),
-              let decoded = try? JSONDecoder().decode(Stored.self, from: data) else { return }
-        stored = decoded
-        if stored.hourly.count != 24 { stored.hourly = Array(repeating: 0, count: 24) }
+        if let data = try? Data(contentsOf: file),
+           let decoded = try? JSONDecoder().decode(Stored.self, from: data) {
+            stored = decoded
+            if stored.hourly.count != 24 { stored.hourly = Array(repeating: 0, count: 24) }
+        }
+        migrateLegacyHistory()
         snapshot = makeSnapshot()
+    }
+
+    /// 旧版本只记录了 playback-history.json（每首歌最近一次播放），
+    /// 没有听歌统计。首次升级时把这些记录补进报告，避免报告看起来被清空。
+    private func migrateLegacyHistory() {
+        guard !stored.historyMigrated else { return }
+        stored.historyMigrated = true
+        dirty = true
+        let legacy = file.deletingLastPathComponent().appendingPathComponent("playback-history.json")
+        if let data = try? Data(contentsOf: legacy),
+           let entries = try? JSONDecoder().decode([LegacyEntry].self, from: data) {
+            for entry in entries {
+                upsert(entry.track) { item in
+                    item.playCount += 1
+                    if let last = item.lastPlayedAt {
+                        item.lastPlayedAt = max(last, entry.playedAt)
+                    } else {
+                        item.lastPlayedAt = entry.playedAt
+                    }
+                }
+                let key = dayKey(entry.playedAt)
+                var day = stored.daily[key] ?? [:]
+                var trackDay = day[String(entry.track.id)] ?? DayTrack()
+                trackDay.plays += 1
+                day[String(entry.track.id)] = trackDay
+                stored.daily[key] = day
+            }
+        }
+        publishAndSave()
+    }
+
+    private struct LegacyEntry: Codable {
+        let track: Track
+        let playedAt: Date
     }
 
     private func dayKey(_ date: Date) -> String {
@@ -254,9 +293,11 @@ final class ListeningStatsStore: ObservableObject {
         let today = calendar.startOfDay(for: .now)
         var active = 0
         for offset in 0..<30 {
-            if let day = calendar.date(byAdding: .day, value: -offset, to: today),
-               (stored.days[dayKey(day)] ?? 0) > 0 {
-                active += 1
+            if let day = calendar.date(byAdding: .day, value: -offset, to: today) {
+                let key = dayKey(day)
+                if (stored.days[key] ?? 0) > 0 || !(stored.daily[key] ?? [:]).isEmpty {
+                    active += 1
+                }
             }
         }
         s.activeDays = active
@@ -306,7 +347,7 @@ final class ListeningStatsStore: ObservableObject {
         for offset in 0..<days {
             guard let day = calendar.date(byAdding: .day, value: -offset, to: today) else { continue }
             let key = dayKey(day)
-            if (stored.days[key] ?? 0) > 0 { active += 1 }
+            if (stored.days[key] ?? 0) > 0 || !(stored.daily[key] ?? [:]).isEmpty { active += 1 }
             for (idKey, entry) in stored.daily[key] ?? [:] {
                 guard let id = Int(idKey) else { continue }
                 var value = perTrack[id] ?? (plays: 0, seconds: 0)
