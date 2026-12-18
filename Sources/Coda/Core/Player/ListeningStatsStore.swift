@@ -223,14 +223,13 @@ final class ListeningStatsStore: ObservableObject {
         let legacy = file.deletingLastPathComponent().appendingPathComponent("playback-history.json")
         if let data = try? Data(contentsOf: legacy),
            let entries = try? JSONDecoder().decode([LegacyEntry].self, from: data) {
+            let known = Set(stored.tracks.map(\.track.id))
             for entry in entries {
+                // 已经在统计里的歌曲说明升级后播放过，避免重复计数。
+                guard !known.contains(entry.track.id) else { continue }
                 upsert(entry.track) { item in
                     item.playCount += 1
-                    if let last = item.lastPlayedAt {
-                        item.lastPlayedAt = max(last, entry.playedAt)
-                    } else {
-                        item.lastPlayedAt = entry.playedAt
-                    }
+                    item.lastPlayedAt = entry.playedAt
                 }
                 let key = dayKey(entry.playedAt)
                 var day = stored.daily[key] ?? [:]
